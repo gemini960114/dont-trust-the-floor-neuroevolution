@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Don't Trust The Floor — Neuroevolution Lab</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    :root {
+      --bg: #080d1a;
+      --panel: #0f172a;
+      --panel-border: #1e293b;
+      --muted: #94a3b8;
+      --text: #f8fafc;
+      --gold: #f59e0b;
+      --gold-hi: #fbbf24;
+      --blue: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #111c36 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px 18px 24px;
+    }
+    .wrap { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Header */
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px; background: var(--gold);
+      color: #111827; display: grid; place-items: center; font-size: 20px; font-weight: 900;
+    }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-title span { color: var(--muted); font-weight: 500; font-size: 14px; margin-left: 6px; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .nav-link {
+      padding: 7px 14px; border-radius: 9px; border: 1px solid var(--panel-border);
+      background: var(--panel); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600;
+    }
+    .nav-link:hover { border-color: #334155; }
+
+    /* Controls */
+    .controls {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid var(--panel-border);
+      border-radius: 12px; padding: 10px 14px;
+    }
+    .btn {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid #334155;
+      background: #1e293b; color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: #273549; }
+    .btn-primary { background: var(--gold); color: #111827; border-color: var(--gold); }
+    .btn-primary:hover { background: var(--gold-hi); }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .seg { display: inline-flex; background: #0b1120; border: 1px solid var(--panel-border); border-radius: 8px; padding: 2px; }
+    .seg button {
+      border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700;
+      padding: 5px 9px; border-radius: 6px; cursor: pointer;
+    }
+    .seg button.active { background: var(--blue); color: #fff; }
+    select {
+      background: #0b1120; color: var(--text); border: 1px solid #334155;
+      border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600;
+    }
+    input[type="range"] { accent-color: var(--gold); cursor: pointer; }
+    label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text); cursor: pointer; text-transform: none; letter-spacing: 0; }
+    label.chk input { accent-color: var(--gold); width: 15px; height: 15px; }
+
+    /* Main Split */
+    .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+    @media (max-width: 1080px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--panel-border);
+      border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .card-hdr span.sub { font-weight: 500; text-transform: none; letter-spacing: 0; color: #64748b; margin-left: 6px; }
+
+    /* Game stage */
+    .stage-wrap { position: relative; border-radius: 10px; overflow: hidden; border: 2px solid #1e293b; background: #fef3c7; }
+    canvas#gameCv { display: block; width: 100%; height: auto; }
+    .hud-pills {
+      position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; pointer-events: none;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px; padding: 5px 9px; min-width: 54px; backdrop-filter: blur(4px);
+    }
+    .pill .k { font-size: 9px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .pill .v { font-size: 14px; font-weight: 800; color: #fff; margin-top: 1px; }
+    .key-hud {
+      position: absolute; bottom: 10px; left: 10px; display: flex; gap: 6px; pointer-events: none;
+    }
+    .kbox {
+      padding: 7px 12px; border-radius: 8px; background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255,255,255,0.15); color: #94a3b8; font-size: 12px; font-weight: 800;
+      transition: all 0.06s;
+    }
+    .kbox.on { background: var(--gold); color: #111827; border-color: var(--gold-hi); transform: scale(1.06); }
+
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); align-items: center; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+
+    /* Brain stage */
+    .brain-wrap { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid #1e293b; background: radial-gradient(circle at center, #0f1d38 0%, #070c18 100%); flex: 1; min-height: 360px; }
+    canvas#brainCv { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas#brainCv:active { cursor: grabbing; }
+    .brain-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--muted); }
+
+    /* Evolution chart */
+    canvas#chartCv { display: block; width: 100%; height: 110px; border-radius: 8px; background: #090f1d; border: 1px solid #1e293b; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-icon">😈</div>
+      <div>
+        <div class="brand-title">Don't Trust The Floor <span>neuroevolution lab</span></div>
+        <div class="brand-sub">Watch a population of neural networks evolve to beat all 5 troll levels — pure survival of the fittest.</div>
+      </div>
+    </div>
+    <a class="nav-link" href="./index.html">🎮 Play Original Game</a>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="btnStart">▶ Start</button>
+    <button class="btn" id="btnNextGen">⏭ Next gen</button>
+    <button class="btn" id="btnReset">↻ Reset</button>
+
+    <div class="ctrl-group">
+      Speed
+      <div class="seg" id="speedSeg">
+        <button data-s="1" class="active">1x</button>
+        <button data-s="2">2x</button>
+        <button data-s="5">5x</button>
+        <button data-s="20">20x</button>
+        <button data-s="60">MAX</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      Level
+      <select id="selLevel">
+        <option value="0">1 · Runaway Flag</option>
+        <option value="1">2 · Pop-up Spikes</option>
+        <option value="2">3 · Inverted Controls</option>
+        <option value="3">4 · Falling Ceiling</option>
+        <option value="4">5 · Final Boss</option>
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+      Pop
+      <select id="selPop">
+        <option value="30">30</option>
+        <option value="60" selected>60</option>
+        <option value="100">100</option>
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+      Mutation
+      <input type="range" id="rngMut" min="2" max="30" value="14" style="width:85px;">
+      <span id="mutTxt" style="color:var(--text);min-width:28px;">14%</span>
+    </div>
+
+    <label class="chk"><input type="checkbox" id="chkGhosts" checked> Population ghosts</label>
+    <label class="chk"><input type="checkbox" id="chkVision" checked> Show AI vision</label>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: ORIGINAL GAME -->
+    <div class="card">
+      <div class="card-hdr">
+        <div>THE GAME <span class="sub" id="leaderTag">watching the leader · agent #1</span></div>
+        <div id="statusTag" style="color:var(--gold);">PAUSED</div>
+      </div>
+      <div class="stage-wrap">
+        <canvas id="gameCv" width="720" height="380"></canvas>
+        <div class="hud-pills">
+          <div class="pill"><div class="k">GEN</div><div class="v" id="hudGen">1</div></div>
+          <div class="pill"><div class="k">ALIVE</div><div class="v" id="hudAlive">60/60</div></div>
+          <div class="pill"><div class="k">BEST</div><div class="v" id="hudBest">0</div></div>
+          <div class="pill"><div class="k">CLEARED</div><div class="v" id="hudWin" style="color:var(--green);">0</div></div>
+        </div>
+        <div class="key-hud">
+          <div class="kbox" id="kL">◀</div>
+          <div class="kbox" id="kR">▶</div>
+          <div class="kbox" id="kJ">JUMP</div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#f59e0b;"></i>vision: floor probes</span>
+        <span><i class="dot" style="background:#ef4444;"></i>vision: spike / wall</span>
+        <span><i class="dot" style="background:#10b981;"></i>goal vector</span>
+        <span><i class="dot" style="background:rgba(59,130,246,0.5);"></i>population ghosts</span>
+      </div>
+    </div>
+
+    <!-- RIGHT: 3D NEURAL NETWORK -->
+    <div class="card">
+      <div class="card-hdr">
+        <div>THE BRAIN <span class="sub">3D network · drag to orbit, scroll to zoom</span></div>
+        <div style="color:#64748b;" id="topoTxt">16-16-10-3</div>
+      </div>
+      <div class="brain-wrap">
+        <canvas id="brainCv" width="600" height="380"></canvas>
+      </div>
+      <div class="brain-foot">
+        <div class="legend">
+          <span><i class="dot" style="background:#f59e0b;"></i>excitatory (+)</span>
+          <span><i class="dot" style="background:#3b82f6;"></i>inhibitory (-)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <label class="chk"><input type="checkbox" id="chkOrbit" checked> auto-orbit</label>
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            weight cutoff
+            <input type="range" id="rngCutoff" min="0" max="80" value="22" style="width:76px;">
+          </span>
+          <span id="connTxt">0 connections</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM: EVOLUTION CHART -->
+  <div class="card">
+    <div class="card-hdr">
+      <div>THE EVOLUTION <span class="sub">fitness = forward/wrap progress + goal speed bonus</span></div>
+      <div id="histTag" style="color:var(--muted);">Generation 1</div>
+    </div>
+    <canvas id="chartCv" width="1380" height="110"></canvas>
+  </div>
+</div>
+
+<script>
+(() => {
+  const W = 720, H = 380;
+  const INPUT_LABELS = [
+    'posX','posY','velX','velY','ground','goalDX','goalDY','invert',
+    'ceil','wall','spikeX','spikeY','flr-20','flr+18','flr+48','flr+84'
+  ];
+  const OUT_LABELS = ['LEFT', 'RIGHT', 'JUMP'];
+  const LAYER_SIZES = [16, 16, 10, 3];
+
+  // --- Neural Network (MLP 16 -> 16 -> 10 -> 3) ---
+  function randn() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  class Brain {
+    constructor(cloneFrom = null) {
+      this.weights = [];
+      this.biases = [];
+      this.acts = LAYER_SIZES.map(n => new Float32Array(n));
+      if (cloneFrom) {
+        for (let l = 0; l < cloneFrom.weights.length; l++) {
+          this.weights.push(new Float32Array(cloneFrom.weights[l]));
+          this.biases.push(new Float32Array(cloneFrom.biases[l]));
+        }
+      } else {
+        for (let l = 0; l < LAYER_SIZES.length - 1; l++) {
+          const nIn = LAYER_SIZES[l], nOut = LAYER_SIZES[l + 1];
+          const scale = Math.sqrt(2.0 / nIn);
+          const w = new Float32Array(nIn * nOut);
+          for (let i = 0; i < w.length; i++) w[i] = randn() * scale;
+          this.weights.push(w);
+          this.biases.push(new Float32Array(nOut));
+        }
+      }
+    }
+    forward(obs) {
+      this.acts[0].set(obs);
+      for (let l = 0; l < this.weights.length; l++) {
+        const prev = this.acts[l];
+        const next = this.acts[l + 1];
+        const w = this.weights[l];
+        const b = this.biases[l];
+        const nIn = prev.length, nOut = next.length;
+        const isLast = (l === this.weights.length - 1);
+        for (let j = 0; j < nOut; j++) {
+          let sum = b[j];
+          for (let i = 0; i < nIn; i++) sum += prev[i] * w[i * nOut + j];
+          next[j] = isLast ? (1 / (1 + Math.exp(-sum))) : Math.tanh(sum);
+        }
+      }
+      const o = this.acts[this.acts.length - 1];
+      return [o[0] > 0.5, o[1] > 0.5, o[2] > 0.5];
+    }
+    mutate(rate, strength = 0.38) {
+      for (let l = 0; l < this.weights.length; l++) {
+        const w = this.weights[l], b = this.biases[l];
+        for (let i = 0; i < w.length; i++) if (Math.random() < rate) w[i] += randn() * strength;
+        for (let i = 0; i < b.length; i++) if (Math.random() < rate) b[i] += randn() * strength;
+      }
+    }
+    static crossover(a, b) {
+      const c = new Brain(a);
+      for (let l = 0; l < c.weights.length; l++) {
+        for (let i = 0; i < c.weights[l].length; i++) if (Math.random() < 0.5) c.weights[l][i] = b.weights[l][i];
+        for (let i = 0; i < c.biases[l].length; i++) if (Math.random() < 0.5) c.biases[l][i] = b.biases[l][i];
+      }
+      return c;
+    }
+  }
+
+  // --- Exact Original Game Physics (per agent) ---
+  function rectHit(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  class AgentEnv {
+    constructor(levelIdx, brain, id) {
+      this.id = id;
+      this.brain = brain;
+      this.reset(levelIdx);
+    }
+    reset(idx) {
+      this.level = idx;
+      this.inverted = false;
+      this.flagMoved = false;
+      this.wrapped = false;
+      this.alive = true;
+      this.won = false;
+      this.frames = 0;
+      this.ceilingY = -40;
+      this.player = { x: 46, y: 260, vx: 0, vy: 0, w: 24, h: 24, onGround: false, coyote: 0 };
+      this.maxX = 46;
+      this.minX = 46;
+      this.lastKeys = [false, false, false];
+      this.spikes = [];
+      if (idx === 0) {
+        this.platforms = [
+          { x: 0, y: 310, w: 240, h: 70 },
+          { x: 240, y: 310, w: 120, h: 70, trapDrop: true, dropped: false },
+          { x: 360, y: 310, w: 360, h: 70 },
+        ];
+        this.goal = { x: 520, y: 274, w: 26, h: 36, runAway: true };
+      } else if (idx === 1) {
+        this.platforms = [
+          { x: 0, y: 310, w: 190, h: 70 },
+          { x: 250, y: 280, w: 140, h: 24 },
+          { x: 460, y: 310, w: 260, h: 70 },
+        ];
+        this.spikes = [
+          { x: 300, y: 280, w: 38, h: 16, hidden: true, triggerX: 255 },
+          { x: 540, y: 310, w: 42, h: 16, hidden: true, triggerX: 500 },
+        ];
+        this.goal = { x: 650, y: 274, w: 26, h: 36 };
+      } else if (idx === 2) {
+        this.platforms = [
+          { x: 0, y: 310, w: 210, h: 70 },
+          { x: 260, y: 285, w: 170, h: 24 },
+          { x: 490, y: 310, w: 230, h: 70 },
+        ];
+        this.spikes = [{ x: 330, y: 269, w: 28, h: 16, hidden: false }];
+        this.goal = { x: 650, y: 274, w: 26, h: 36 };
+      } else if (idx === 3) {
+        this.ceilingY = 0;
+        this.platforms = [
+          { x: 0, y: 310, w: 720, h: 70 },
+          { x: 580, y: 180, w: 26, h: 130 },
+        ];
+        this.goal = { x: 645, y: 274, w: 26, h: 36 };
+      } else {
+        this.platforms = [
+          { x: 0, y: 310, w: 220, h: 70 },
+          { x: 290, y: 290, w: 120, h: 24, trapDrop: true, dropped: false },
+          { x: 480, y: 310, w: 240, h: 70 },
+        ];
+        this.goal = { x: 640, y: 274, w: 26, h: 36 };
+      }
+    }
+    floorProbe(px) {
+      if (px < 0 || px > W) return 0;
+      for (const p of this.platforms) {
+        if (!p.dropped && px >= p.x && px <= p.x + p.w && p.y >= this.player.y + this.player.h - 10) {
+          return (H - p.y) / H;
+        }
+      }
+      return 0;
+    }
+    nearestSpike() {
+      const px = this.player.x + 12, py = this.player.y + 12;
+      let best = 1e9, bx = 1, by = 1;
+      for (const s of this.spikes) {
+        if (s.hidden) continue;
+        const sx = s.x + s.w / 2, sy = s.y + s.h / 2;
+        const d = Math.abs(sx - px) + Math.abs(sy - py);
+        if (d < best) { best = d; bx = (sx - px) / W; by = (sy - py) / H; }
+      }
+      return [bx, by];
+    }
+    wallAhead() {
+      const px = this.player.x + this.player.w;
+      let best = 1;
+      for (const p of this.platforms) {
+        if (!p.dropped && p.y < this.player.y + this.player.h && p.y + p.h > this.player.y && p.x >= px - 2) {
+          best = Math.min(best, (p.x - px) / W);
+        }
+      }
+      return best;
+    }
+    getObs() {
+      const p = this.player, cx = p.x + 12;
+      const [sx, sy] = this.nearestSpike();
+      const ceilDist = this.level === 3 ? (p.y - (this.ceilingY + 24)) / H : 1;
+      return [
+        p.x / W, p.y / H, p.vx / 4.2, p.vy / 12, p.onGround ? 1 : 0,
+        (this.goal.x - p.x) / W, (this.goal.y - p.y) / H, this.inverted ? 1 : 0,
+        ceilDist, this.wallAhead(), sx, sy,
+        this.floorProbe(cx - 20), this.floorProbe(cx + 18), this.floorProbe(cx + 48), this.floorProbe(cx + 84)
+      ];
+    }
+    step() {
+      if (!this.alive || this.won) return;
+      this.frames++;
+      const p = this.player;
+      const [kL, kR, kJ] = this.brain.forward(this.getObs());
+      this.lastKeys = [kL, kR, kJ];
+
+      if (this.level === 2 && p.x > 215 && !this.inverted) this.inverted = true;
+      const goL = this.inverted ? kR : kL;
+      const goR = this.inverted ? kL : kR;
+      if (goL) p.vx = -4.2;
+      else if (goR) p.vx = 4.2;
+      else p.vx *= 0.72;
+
+      if (p.onGround) p.coyote = 6;
+      else if (p.coyote > 0) p.coyote--;
+      if (kJ && p.coyote > 0) { p.vy = -9.6; p.onGround = false; p.coyote = 0; }
+
+      p.vy = Math.min(12, p.vy + 0.52);
+      p.x += p.vx;
+
+      if (this.level === 3) {
+        if (p.x < -18) { p.x = W - 30; this.wrapped = true; }
+        else p.x = Math.min(W - p.w, p.x);
+      } else {
+        p.x = Math.max(0, Math.min(W - p.w, p.x));
+      }
+
+      for (const plat of this.platforms) {
+        if (plat.dropped) continue;
+        if (rectHit(p, plat)) {
+          if (p.vx > 0) p.x = plat.x - p.w;
+          else if (p.vx < 0) p.x = plat.x + plat.w;
+        }
+      }
+
+      p.y += p.vy;
+      p.onGround = false;
+      for (const plat of this.platforms) {
+        if (plat.trapDrop && !plat.dropped && p.x + p.w > plat.x + 26 && p.x < plat.x + plat.w) plat.dropped = true;
+        if (plat.dropped) continue;
+        if (rectHit(p, plat)) {
+          if (p.vy > 0) { p.y = plat.y - p.h; p.vy = 0; p.onGround = true; }
+          else if (p.vy < 0) { p.y = plat.y + plat.h; p.vy = 0; }
+        }
+      }
+
+      if (this.goal.runAway && !this.flagMoved && p.x > 470) { this.flagMoved = true; this.goal.x = 668; }
+      if (this.level === 3) {
+        this.ceilingY += 0.36;
+        if (p.y < this.ceilingY + 24) { this.alive = false; return; }
+      }
+      for (const s of this.spikes) {
+        if (s.hidden && p.x + p.w > s.triggerX) { s.hidden = false; s.y -= 16; }
+        if (!s.hidden && rectHit(p, s)) { this.alive = false; return; }
+      }
+      if (p.y > H + 20) { this.alive = false; return; }
+      if (rectHit(p, this.goal)) { this.won = true; return; }
+
+      this.maxX = Math.max(this.maxX, p.x);
+      this.minX = Math.min(this.minX, p.x);
+    }
+    fitness() {
+      if (this.level === 3) {
+        if (this.won) return 3000 + Math.max(0, 600 - this.frames) * 2;
+        if (this.wrapped) return 1200 + Math.max(0, 200 - Math.abs(this.player.x - this.goal.x)) * 3;
+        return Math.max(0, 46 - this.minX) * 10 + (this.alive ? 5 : 0);
+      }
+      if (this.won) return 2500 + Math.max(0, 600 - this.frames) * 2;
+      return Math.max(0, this.maxX * 2.5 + (this.flagMoved ? 200 : 0) - (this.alive ? 0 : 20));
+    }
+  }
+
+  // --- Population & Evolution State ---
+  let popSize = 60, levelIdx = 0, gen = 1, speed = 1, mutRate = 0.14;
+  let running = false, showGhosts = true, showVision = true, autoOrbit = true, weightCutoff = 0.22;
+  let agents = [], history = [];
+  const MAX_FRAMES = 360;
+
+  function initPopulation(resetHistory = true) {
+    agents = [];
+    for (let i = 0; i < popSize; i++) agents.push(new AgentEnv(levelIdx, new Brain(), i + 1));
+    if (resetHistory) { gen = 1; history = []; }
+  }
+
+  function nextGeneration() {
+    const scored = agents.map(a => ({ a, f: a.fitness() })).sort((x, y) => y.f - x.f);
+    const bestF = scored[0].f;
+    const avgF = scored.reduce((s, x) => s + x.f, 0) / scored.length;
+    history.push({ gen, best: bestF, avg: avgF });
+
+    const eliteCount = Math.max(3, Math.floor(popSize * 0.1));
+    const immCount = Math.max(2, Math.floor(popSize * 0.08));
+    const nextBrains = [];
+    for (let i = 0; i < eliteCount; i++) nextBrains.push(new Brain(scored[i].a.brain));
+
+    const pick = () => {
+      let best = scored[Math.floor(Math.random() * scored.length)];
+      for (let k = 0; k < 3; k++) {
+        const cand = scored[Math.floor(Math.random() * scored.length)];
+        if (cand.f > best.f) best = cand;
+      }
+      return best.a.brain;
+    };
+
+    while (nextBrains.length < popSize - immCount) {
+      const child = Brain.crossover(pick(), pick());
+      child.mutate(mutRate);
+      nextBrains.push(child);
+    }
+    while (nextBrains.length < popSize) nextBrains.push(new Brain());
+
+    gen++;
+    agents = nextBrains.map((b, i) => new AgentEnv(levelIdx, b, i + 1));
+  }
+
+  // --- Rendering: Game Canvas ---
+  const gameCv = document.getElementById('gameCv'), gctx = gameCv.getContext('2d');
+  function drawGame(leader) {
+    gctx.clearRect(0, 0, W, H);
+    // Platforms
+    for (const p of leader.platforms) {
+      if (p.dropped) continue;
+      gctx.fillStyle = '#92400e'; gctx.fillRect(p.x, p.y, p.w, p.h);
+      gctx.fillStyle = '#b45309'; gctx.fillRect(p.x, p.y, p.w, 6);
+    }
+    // Ceiling
+    if (leader.level === 3) {
+      gctx.fillStyle = '#dc2626'; gctx.fillRect(0, 0, W, Math.max(0, leader.ceilingY + 24));
+    }
+    // Spikes
+    for (const s of leader.spikes) {
+      if (s.hidden) continue;
+      gctx.fillStyle = '#dc2626';
+      const cnt = Math.max(1, Math.floor(s.w / 14)), sw = s.w / cnt;
+      for (let i = 0; i < cnt; i++) {
+        gctx.beginPath();
+        gctx.moveTo(s.x + i * sw, s.y + s.h);
+        gctx.lineTo(s.x + i * sw + sw / 2, s.y);
+        gctx.lineTo(s.x + (i + 1) * sw, s.y + s.h);
+        gctx.fill();
+      }
+    }
+    // Goal flag
+    const g = leader.goal;
+    gctx.fillStyle = '#111827'; gctx.fillRect(g.x + 2, g.y, 4, g.h);
+    gctx.fillStyle = '#10b981';
+    gctx.beginPath(); gctx.moveTo(g.x + 6, g.y); gctx.lineTo(g.x + 28, g.y + 10); gctx.lineTo(g.x + 6, g.y + 20); gctx.fill();
+
+    // Ghosts
+    if (showGhosts) {
+      for (const a of agents) {
+        if (!a.alive || a === leader) continue;
+        gctx.fillStyle = a.won ? 'rgba(16,185,129,0.35)' : 'rgba(59,130,246,0.28)';
+        gctx.fillRect(a.player.x, a.player.y, a.player.w, a.player.h);
+      }
+    }
+
+    // Leader
+    const lp = leader.player;
+    gctx.fillStyle = '#111827'; gctx.fillRect(lp.x, lp.y, lp.w, lp.h);
+    gctx.fillStyle = '#fff'; gctx.fillRect(lp.x + 5, lp.y + 6, 4, 5); gctx.fillRect(lp.x + 15, lp.y + 6, 4, 5);
+    // Green leader triangle
+    gctx.fillStyle = '#10b981';
+    gctx.beginPath(); gctx.moveTo(lp.x + 12, lp.y - 4); gctx.lineTo(lp.x + 7, lp.y - 12); gctx.lineTo(lp.x + 17, lp.y - 12); gctx.fill();
+
+    // AI Vision Overlay
+    if (showVision) {
+      const cx = lp.x + 12, cy = lp.y + 12;
+      // Goal vector
+      gctx.strokeStyle = 'rgba(16,185,129,0.55)'; gctx.lineWidth = 1.5; gctx.setLineDash([4, 4]);
+      gctx.beginPath(); gctx.moveTo(cx, cy); gctx.lineTo(g.x + 13, g.y + 18); gctx.stroke();
+      gctx.setLineDash([]);
+
+      // Floor probes
+      const offsets = [-20, 18, 48, 84];
+      for (const dx of offsets) {
+        const px = cx + dx;
+        const val = leader.floorProbe(px);
+        gctx.strokeStyle = val > 0 ? 'rgba(245,158,11,0.75)' : 'rgba(239,68,68,0.6)';
+        gctx.beginPath(); gctx.moveTo(cx, cy); gctx.lineTo(px, val > 0 ? H - val * H : H - 15); gctx.stroke();
+        gctx.fillStyle = val > 0 ? '#f59e0b' : '#ef4444';
+        gctx.beginPath(); gctx.arc(px, val > 0 ? H - val * H : H - 15, 3.5, 0, Math.PI * 2); gctx.fill();
+      }
+    }
+
+    // Paused Banner
+    if (!running) {
+      gctx.fillStyle = 'rgba(15,23,42,0.58)'; gctx.fillRect(0, H / 2 - 42, W, 84);
+      gctx.fillStyle = '#f8fafc'; gctx.font = '800 26px Inter, sans-serif'; gctx.textAlign = 'center';
+      gctx.fillText('⏸ Paused', W / 2, H / 2 - 2);
+      gctx.fillStyle = '#cbd5e1'; gctx.font = '600 13px Inter, sans-serif';
+      gctx.fillText('Press Start to watch Neuroevolution in action', W / 2, H / 2 + 24);
+    }
+  }
+
+  // --- Rendering: 3D Neural Network Canvas ---
+  const brainCv = document.getElementById('brainCv'), bctx = brainCv.getContext('2d');
+  let yaw = 0.42, pitch = 0.22, zoom = 1.0, dragging = false, lastMX = 0, lastMY = 0;
+
+  brainCv.addEventListener('mousedown', e => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; });
+  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    yaw += (e.clientX - lastMX) * 0.008;
+    pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - lastMY) * 0.008));
+    lastMX = e.clientX; lastMY = e.clientY;
+  });
+  brainCv.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoom = Math.max(0.55, Math.min(1.8, zoom - e.deltaY * 0.001));
+  }, { passive: false });
+
+  function getNode3DPositions() {
+    const layers = [];
+    const xs = [-210, -65, 75, 200];
+    // Input 4x4 grid, Hidden1 4x4 grid, Hidden2 2x5 grid, Output 1x3
+    const grids = [[2, 8], [4, 4], [2, 5], [1, 3]];
+    for (let l = 0; l < LAYER_SIZES.length; l++) {
+      const [cols, rows] = grids[l];
+      const arr = [];
+      for (let i = 0; i < LAYER_SIZES[l]; i++) {
+        const c = Math.floor(i / rows), r = i % rows;
+        const z = (c - (cols - 1) / 2) * 38;
+        const y = (r - (rows - 1) / 2) * (l === 0 ? 28 : l === 3 ? 46 : 36);
+        arr.push({ x: xs[l], y, z });
+      }
+      layers.push(arr);
+    }
+    return layers;
+  }
+  const NODE_3D = getNode3DPositions();
+
+  function project3D(pt, cw, ch) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x1 = pt.x * cy - pt.z * sy;
+    const z1 = pt.x * sy + pt.z * cy;
+    const y2 = pt.y * cp - z1 * sp;
+    const z2 = pt.y * sp + z1 * cp;
+    const fov = 560 * zoom;
+    const scale = fov / (fov + z2 + 120);
+    return { x: cw / 2 + x1 * scale, y: ch / 2 + y2 * scale, z: z2, scale };
+  }
+
+  function drawBrain(brain) {
+    const cw = brainCv.width, ch = brainCv.height;
+    bctx.clearRect(0, 0, cw, ch);
+    if (autoOrbit && !dragging) yaw += 0.005;
+
+    const proj = NODE_3D.map(layer => layer.map(pt => project3D(pt, cw, ch)));
+
+    // Draw edges
+    let visibleConns = 0, totalConns = 0;
+    for (let l = 0; l < brain.weights.length; l++) {
+      const w = brain.weights[l], actPrev = brain.acts[l];
+      const nIn = LAYER_SIZES[l], nOut = LAYER_SIZES[l + 1];
+      for (let i = 0; i < nIn; i++) {
+        for (let j = 0; j < nOut; j++) {
+          totalConns++;
+          const weight = w[i * nOut + j];
+          if (Math.abs(weight) < weightCutoff * 1.5) continue;
+          visibleConns++;
+          const signal = Math.abs(weight * actPrev[i]);
+          const alpha = Math.min(0.9, 0.14 + signal * 0.65);
+          bctx.strokeStyle = weight >= 0 ? `rgba(245,158,11,${alpha})` : `rgba(59,130,246,${alpha})`;
+          bctx.lineWidth = Math.min(2.6, 0.5 + Math.abs(weight) * 1.1);
+          bctx.beginPath();
+          bctx.moveTo(proj[l][i].x, proj[l][i].y);
+          bctx.lineTo(proj[l + 1][j].x, proj[l + 1][j].y);
+          bctx.stroke();
+        }
+      }
+    }
+    document.getElementById('connTxt').textContent = `${visibleConns}/${totalConns} connections`;
+
+    // Depth-sort & draw nodes
+    const nodes = [];
+    for (let l = 0; l < LAYER_SIZES.length; l++) {
+      for (let i = 0; i < LAYER_SIZES[l]; i++) {
+        nodes.push({ l, i, p: proj[l][i], act: brain.acts[l][i] });
+      }
+    }
+    nodes.sort((a, b) => b.p.z - a.p.z);
+
+    for (const nd of nodes) {
+      const r = (nd.l === 3 ? 11 : 7) * nd.p.scale * (0.85 + Math.min(0.6, Math.abs(nd.act) * 0.4));
+      const pos = nd.act >= 0;
+      const glow = Math.min(1, Math.abs(nd.act));
+      // Outer halo
+      bctx.fillStyle = pos ? `rgba(251,191,36,${0.18 + glow * 0.35})` : `rgba(59,130,246,${0.18 + glow * 0.35})`;
+      bctx.beginPath(); bctx.arc(nd.p.x, nd.p.y, r * 1.65, 0, Math.PI * 2); bctx.fill();
+      // Core
+      bctx.fillStyle = pos ? '#fbbf24' : '#60a5fa';
+      bctx.beginPath(); bctx.arc(nd.p.x, nd.p.y, r, 0, Math.PI * 2); bctx.fill();
+
+      if (nd.l === 3) {
+        bctx.fillStyle = nd.act > 0.5 ? '#fde047' : '#94a3b8';
+        bctx.font = '800 11px Inter, sans-serif'; bctx.textAlign = 'left';
+        bctx.fillText(OUT_LABELS[nd.i], nd.p.x + r + 8, nd.p.y + 4);
+      }
+    }
+
+    // Layer labels
+    const layerNames = ['INPUT (16)', 'HIDDEN 1 (16)', 'HIDDEN 2 (10)', 'OUTPUT (3)'];
+    bctx.font = '700 10px Inter, sans-serif'; bctx.fillStyle = 'rgba(148,163,184,0.75)'; bctx.textAlign = 'center';
+    for (let l = 0; l < 4; l++) {
+      const topPt = project3D({ x: NODE_3D[l][0].x, y: -155, z: 0 }, cw, ch);
+      bctx.fillText(layerNames[l], topPt.x, Math.max(16, topPt.y));
+    }
+  }
+
+  // --- Rendering: Evolution Chart ---
+  const chartCv = document.getElementById('chartCv'), cctx = chartCv.getContext('2d');
+  function drawChart() {
+    const cw = chartCv.width, ch = chartCv.height;
+    cctx.clearRect(0, 0, cw, ch);
+    if (history.length < 2) {
+      cctx.fillStyle = '#475569'; cctx.font = '600 12px Inter, sans-serif'; cctx.textAlign = 'center';
+      cctx.fillText('Fitness curve will appear after Generation 2...', cw / 2, ch / 2 + 4);
+      return;
+    }
+    const maxF = Math.max(500, ...history.map(h => h.best));
+    const padX = 20, padY = 14, gw = cw - padX * 2, gh = ch - padY * 2;
+    const drawLine = (key, color) => {
+      cctx.strokeStyle = color; cctx.lineWidth = 2.2; cctx.beginPath();
+      history.forEach((h, idx) => {
+        const x = padX + (idx / (history.length - 1)) * gw;
+        const y = ch - padY - (h[key] / maxF) * gh;
+        if (idx === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
+      });
+      cctx.stroke();
+    };
+    drawLine('avg', '#3b82f6');
+    drawLine('best', '#f59e0b');
+  }
+
+  // --- Main Loop & UI Bindings ---
+  function updateUI(leader) {
+    const alive = agents.filter(a => a.alive && !a.won).length;
+    const won = agents.filter(a => a.won).length;
+    const bestF = Math.max(...agents.map(a => a.fitness()));
+    document.getElementById('hudGen').textContent = gen;
+    document.getElementById('hudAlive').textContent = `${alive}/${popSize}`;
+    document.getElementById('hudBest').textContent = Math.round(bestF);
+    document.getElementById('hudWin').textContent = won;
+    document.getElementById('leaderTag').textContent = `watching the leader · agent #${leader.id}`;
+    document.getElementById('histTag').textContent = `Generation ${gen} · Best: ${Math.round(bestF)}`;
+    document.getElementById('kL').classList.toggle('on', leader.lastKeys[0]);
+    document.getElementById('kR').classList.toggle('on', leader.lastKeys[1]);
+    document.getElementById('kJ').classList.toggle('on', leader.lastKeys[2]);
+  }
+
+  document.getElementById('btnStart').onclick = () => {
+    running = !running;
+    document.getElementById('btnStart').textContent = running ? '⏸ Pause' : '▶ Start';
+    document.getElementById('statusTag').textContent = running ? 'EVOLVING' : 'PAUSED';
+    document.getElementById('statusTag').style.color = running ? '#10b981' : '#f59e0b';
+  };
+  document.getElementById('btnNextGen').onclick = () => nextGeneration();
+  document.getElementById('btnReset').onclick = () => initPopulation(true);
+  document.querySelectorAll('#speedSeg button').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#speedSeg button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      speed = Number(btn.dataset.s);
+    };
+  });
+  document.getElementById('selLevel').onchange = e => { levelIdx = Number(e.target.value); initPopulation(true); };
+  document.getElementById('selPop').onchange = e => { popSize = Number(e.target.value); initPopulation(true); };
+  document.getElementById('rngMut').oninput = e => { mutRate = Number(e.target.value) / 100; document.getElementById('mutTxt').textContent = `${e.target.value}%`; };
+  document.getElementById('chkGhosts').onchange = e => { showGhosts = e.target.checked; };
+  document.getElementById('chkVision').onchange = e => { showVision = e.target.checked; };
+  document.getElementById('chkOrbit').onchange = e => { autoOrbit = e.target.checked; };
+  document.getElementById('rngCutoff').oninput = e => { weightCutoff = Number(e.target.value) / 100; };
+
+  initPopulation(true);
+
+  function frame() {
+    if (running) {
+      for (let s = 0; s < speed; s++) {
+        let active = false;
+        for (const a of agents) {
+          if (a.alive && !a.won && a.frames < MAX_FRAMES) { a.step(); active = true; }
+        }
+        if (!active) { nextGeneration(); break; }
+      }
+    }
+    let leader = agents[0];
+    let bestScore = -1;
+    for (const a of agents) {
+      const f = a.fitness() + (a.alive ? 500 : 0);
+      if (f > bestScore) { bestScore = f; leader = a; }
+    }
+    drawGame(leader);
+    drawBrain(leader.brain);
+    drawChart();
+    updateUI(leader);
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+</script>
+</body>
+</html>

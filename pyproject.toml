@@ -1,0 +1,16 @@
+[project]
+name = "dont-trust-the-floor"
+version = "0.1.0"
+description = "Neuroevolution AI playing Don't Trust The Floor"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+    "pygame>=2.6.1",
+]
+
+[project.scripts]
+dont-trust-the-floor = "dont_trust_the_floor:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
